@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-schema-lint"
+version = "0.1.0"
+description = "Lint LLM function-calling and agent tool schemas for ambiguity, unsafe defaults and compatibility problems."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "piolpro"}]
+
+[project.scripts]
+tool-schema-lint = "tool_schema_lint.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
