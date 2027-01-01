@@ -35,6 +35,8 @@ tool-schema-lint lint tools.json --fail-on error
 tool-schema-lint lint tools/ --json report.json
 ```
 
+Directories are scanned recursively for JSON files in deterministic order. Unreadable or invalid JSON files are reported without stopping the scan, and the selected report output is excluded. JSON Schema type arrays (such as `["string", "null"]`) are supported.
+
 ## Test
 
 ```bash

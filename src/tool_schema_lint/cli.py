@@ -1,7 +1,7 @@
 import argparse
 import json
 import sys
-from .core import lint_file, severity_at_least
+from .core import lint_path, severity_at_least
 
 
 def main(argv=None):
@@ -12,7 +12,7 @@ def main(argv=None):
     lint.add_argument("--json", dest="json_out")
     lint.add_argument("--fail-on", choices=["warning", "error"])
     args = parser.parse_args(argv)
-    findings = lint_file(args.path)
+    findings = lint_path(args.path, exclude=args.json_out)
     if args.json_out:
         open(args.json_out, "w", encoding="utf-8").write(json.dumps(findings, indent=2) + "\n")
     print(json.dumps(findings, indent=2))

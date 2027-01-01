@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from pathlib import Path
 
 SEVERITY_ORDER = {"info": 0, "warning": 1, "error": 2}
 JSON_TYPES = {"null", "boolean", "object", "array", "number", "integer", "string"}
@@ -22,7 +23,11 @@ def lint_schema(schema, path="schema"):
     if not isinstance(schema, dict):
         return [finding("TS000", "error", "schema must be an object", path)]
     schema_type = schema.get("type")
-    if schema_type is not None and schema_type not in JSON_TYPES:
+    type_values = schema_type if isinstance(schema_type, list) else [schema_type]
+    if schema_type is not None and (
+        not type_values or not all(isinstance(t, str) and t in JSON_TYPES for t in type_values)
+        or len(set(type_values)) != len(type_values)
+    ):
         findings.append(finding("TS001", "error", "unsupported JSON Schema type {!r}".format(schema_type), path + ".type"))
     properties = schema.get("properties")
     if properties is not None and not isinstance(properties, dict):
@@ -42,9 +47,12 @@ def lint_schema(schema, path="schema"):
                     findings.append(finding("TS005", "warning", "property '{}' has no type or schema composition".format(name), child_path))
                 if not child.get("description"):
                     findings.append(finding("TS006", "warning", "property '{}' is missing a description".format(name), child_path + ".description"))
-                if child.get("type") == "string" and UNSAFE_NAME_RE.search(name) and not child.get("enum") and not child.get("pattern"):
+                child_type = child.get("type")
+                if (child_type == "string" or isinstance(child_type, list) and "string" in child_type) and UNSAFE_NAME_RE.search(name) and not child.get("enum") and not child.get("pattern"):
                     findings.append(finding("TS007", "warning", "sensitive string property '{}' is unconstrained".format(name), child_path))
                 findings.extend(lint_schema(child, child_path))
+            elif not isinstance(child, bool):
+                findings.append(finding("TS000", "error", "schema must be an object or boolean", child_path))
     return findings
 
 
@@ -77,8 +85,27 @@ def load_tools(path):
 
 def lint_file(path):
     findings = []
-    for index, tool in enumerate(load_tools(path)):
+    try:
+        tools = load_tools(path)
+    except (OSError, ValueError) as exc:
+        return [finding("TS010", "error", "cannot read tool JSON: {}".format(exc), path)]
+    for index, tool in enumerate(tools):
         findings.extend(lint_tool(tool, path + "#tool[{}]".format(index)))
+    return findings
+
+
+def lint_path(path, exclude=None):
+    target = Path(path)
+    if not target.is_dir():
+        return lint_file(str(target))
+    files = sorted(target.rglob("*.json"))
+    findings = []
+    for file in files:
+        if file.is_symlink() or not file.is_file():
+            continue
+        if exclude is not None and file.resolve() == Path(exclude).resolve():
+            continue
+        findings.extend(lint_file(str(file)))
     return findings
 
 
